@@ -1,0 +1,54 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 20, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug (sanitizers on)",
+      "description": "Use this for all coursework. Catches memory bugs at runtime.",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "COURSE_ENABLE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (fast, no sanitizers)",
+      "description": "Only for measuring speed or handing in a final build.",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "COURSE_ENABLE_SANITIZERS": "OFF"
+      }
+    },
+    {
+      "name": "strict",
+      "inherits": "debug",
+      "displayName": "Strict (warnings are errors)",
+      "description": "What grading uses. Your submission must build clean here.",
+      "binaryDir": "${sourceDir}/build/strict",
+      "cacheVariables": { "COURSE_WARNINGS_AS_ERRORS": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug",   "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "strict",  "configurePreset": "strict" }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "output": { "outputOnFailure": true },
+      "execution": { "stopOnFailure": false }
+    },
+    {
+      "name": "strict",
+      "configurePreset": "strict",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
