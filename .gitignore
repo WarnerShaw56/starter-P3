@@ -20,6 +20,6 @@ Thumbs.db
 .vscode/ipch/
 .vs/
 
-# P2: the high-score file is data, not source
+# Score data is local to the player.
 highscores.txt
 highscores.txt.tmp

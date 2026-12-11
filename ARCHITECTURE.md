@@ -17,8 +17,8 @@
 | `src/score.h` / `src/score.cpp` | 计分、等级和重力间隔 | Score | 分数和行数 | 无 |
 | `src/game.h` / `src/game.cpp` | 应用操作、推进重力、切换局面 | Game, PieceSource, Phase, Action | 棋盘、活动块、预告和计分器，借用出块源 | Board, Piece, Score |
 | `src/high_scores.h` / `src/high_scores.cpp` | 维护并持久化最高五分 | HighScores | 对象内固定数组 | 文件系统 |
-| `src/console.h` / `src/console.cpp` | 按键映射和终端画面 | 待接入 | 只借用只读游戏状态 | Game, HighScores, platform |
-| `include/platform.h` / `src/platform.cpp` | 课程提供的终端操作 | RawMode, read_key, cursor_home | 退出作用域时恢复终端 | 操作系统 |
+| `src/console.h` / `src/console.cpp` | 按键映射和终端画面 | console::action_for, console::draw | 只借用只读游戏状态 | Game, HighScores, platform |
+| `include/platform.h` / `src/platform.cpp` | 课程终端操作，另处理输入流关闭和不完整方向键 | RawMode, read_key, cursor_home | 退出作用域时恢复终端 | 操作系统 |
 | `src/main.cpp` | 启动游戏、驱动循环、结束结算 | main | 出块源比 Game 活得久，榜单跨局存活 | Game, HighScores, console, platform |
 
 ## 3. Who owns each block of heap memory
@@ -34,12 +34,30 @@
 两者最终各执行一次 `delete[]`，不会重复释放。如果只复制指针，二者会共享修改，
 先析构的对象会让另一个对象的指针悬空。
 
+**验证结果**　`tests/test_board.cpp` 中的
+`a_copy_can_be_changed_and_destroyed_without_affecting_the_original_board` 验证复制独立及副本先析构，
+`assignment_between_different_sizes_copies_the_board_independently` 验证赋值替换旧数组，
+`self_assignment_preserves_the_dimensions_and_locked_cells` 验证自赋值保护，
+`a_board_passed_and_returned_by_value_keeps_its_own_cells` 验证按值传入和返回。
+析构漏掉 `delete[]` 时，debug / strict 的泄漏检查会使测试失败。重开时使用
+`board_ = Board()`，赋值运算符先准备好新数组再释放旧数组，临时棋盘在语句结束时释放自己的数组。
+
 ## 5. Decisions and alternatives
 
 | 问题 | 选择 | 考虑过的方案 | 理由 |
 |---|---|---|---|
 | 如何表示旋转 | 每种形状只列出初始四格，在边长 n 的框里反复把 (r,c) 变为 (c,n-1-r) | 手填 28 张图 | 一条旋转公式可逐格核对，旋转状态由类内限制在 0 到 3 |
 | 如何存棋盘 | 一块行优先数组 | 每行单独申请 | 只需管理一块内存，(r,c) 位于 r × width + c，消行可以从底部向上原地完成 |
+| 键盘和重力 | 一帧休眠约 10 ms，`Game::advance` 累积游戏时间，暂停时冻结计时 | 把睡眠和读取按键写进下落逻辑 | 测试可直接传入 499 和 1 ms 来检查 500 ms 的边界。严重负载下实际下落速度会随帧率减慢 |
+| 出块与预告 | 只存一个 `Kind next_`，通过 `PieceSource::draw` 顺序出块 | 用链表保存长队列 | 只预告一块。运行时随机出块，测试时派生类按选定顺序出块 |
+| 如何算落点 | 用活动块的副本向下试探，`landing()` 同时服务于硬降和画面落点预览 | 两处独立计算 | 画面显示的终点和真正落锁的位置必须一致 |
+| 榜单存储 | 对象内存五个分数，逐字节限长读取，在固定数组中插入排序 | 一次性读入所有行再排序 | 超长行、随机字节、大量乱序分数均只用固定量的解析内存 |
+| 保存时机 | 堆顶后结算，提前退出或重开时也保留非零成绩。先写临时文件再替换旧表 | 每帧覆盖文件 | 每局只记录一次，写入或关闭时遇错不改动旧榜单 |
+
+结算先用旧等级乘本次消行基础分，再更新总行数。`Score::fall_ms()` 给出的间隔为
+5000 / (等级 + 9) 毫秒，一级为 500 ms，后续逐级缩短。分数与行数上限为 2147483647。
+首启时以独占方式创建空榜单。读写失败时继续使用内存榜单并提示玩家。
+保存使用同目录的 `highscores.txt.tmp`，若上次异常终止留下它，会保留现场并提示保存失败。
 
 ## 6. Approved C++11 features
 
@@ -47,12 +65,17 @@
 |---|---|
 | `enum class` | 将方块种类、操作和局面分开，避免混用整数 |
 | `nullptr` | 标明棋盘指针尚未绑定数组 |
-| 范围 for | 用同一组检查遍历七种方块的固定数组 |
+| 范围 for | `test_piece.cpp` 用同一组检查遍历七种方块的固定数组 |
+| `constexpr` | `main.cpp` 的帧间隔及 `high_scores.h` 的榜单容量在编译时确定 |
+| `long long` | `score.cpp` 和 `high_scores.cpp` 用宽整数检查分数范围，再安全转为 int |
 
 ## 7. What an assistant wrote, and what we changed
 
 Codex 根据 Week 11 实验和 P3 规格起草设计、实现、测试和文档。成员个人复核记录见
 `AI_LOG.md`，尚待本人填写。
+
+助手在实测中修正了首启无榜单时无法保存的逻辑，并补充跨两次加载的回归测试。
+团队对代码的个人改动及理解情况，由成员复核后记录。
 
 ## 8. What we would do differently
 
