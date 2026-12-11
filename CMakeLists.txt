@@ -81,6 +81,8 @@ set(COURSE_CORE_SOURCES
     src/platform.cpp
     src/piece.cpp
     src/board.cpp
+    src/score.cpp
+    src/game.cpp
     src/high_scores.cpp
 )
 
