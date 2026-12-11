@@ -1,0 +1,24 @@
+#ifndef COURSE_HIGH_SCORES_H
+#define COURSE_HIGH_SCORES_H
+
+#include <string>
+
+class HighScores {
+public:
+    HighScores();
+
+    int count() const { return count_; }
+    int at(int index) const; // Zero-based, or -1 for an unused rank.
+    bool add(int score);     // True if the score took a place in the top five.
+
+    // Bad lines are skipped. An I/O failure leaves the previous table intact.
+    bool load(const std::string &path);
+    bool save(const std::string &path) const;
+
+private:
+    static constexpr int capacity_ = 5;
+    int scores_[capacity_];
+    int count_;
+};
+
+#endif // COURSE_HIGH_SCORES_H

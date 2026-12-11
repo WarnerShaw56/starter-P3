@@ -79,6 +79,9 @@ endif()
 # ---------------------------------------------------------------------------
 set(COURSE_CORE_SOURCES
     src/platform.cpp
+    src/piece.cpp
+    src/board.cpp
+    src/high_scores.cpp
 )
 
 add_library(course_core STATIC ${COURSE_CORE_SOURCES})

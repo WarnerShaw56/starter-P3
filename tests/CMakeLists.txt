@@ -10,3 +10,6 @@ function(course_add_test test_name)
         ENVIRONMENT "ASAN_OPTIONS=detect_leaks=1:abort_on_error=0;UBSAN_OPTIONS=print_stacktrace=1")
 endfunction()
 
+course_add_test(test_piece)
+course_add_test(test_board)
+course_add_test(test_high_scores)
