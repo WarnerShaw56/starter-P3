@@ -60,30 +60,37 @@ termios g_saved_termios;
 bool    g_have_saved = false;
 } // namespace
 
-bool key_pressed() {
+static bool input_ready(int wait_ms) {
     fd_set set;
     FD_ZERO(&set);
     FD_SET(STDIN_FILENO, &set);
     timeval timeout;
     timeout.tv_sec  = 0;
-    timeout.tv_usec = 0;
+    timeout.tv_usec = wait_ms * 1000;
     return select(STDIN_FILENO + 1, &set, 0, 0, &timeout) > 0;
+}
+
+bool key_pressed() {
+    return input_ready(0);
 }
 
 int read_key() {
     unsigned char c = 0;
-    if (read(STDIN_FILENO, &c, 1) != 1) return KEY_NONE;
+    if (read(STDIN_FILENO, &c, 1) != 1) return KEY_END;
 
     if (c != 27) return static_cast<int>(c);
 
     // An escape byte: either a bare ESC key or the start of an arrow sequence
     // such as ESC '[' 'A'. If nothing follows quickly, it was a bare ESC.
-    if (!key_pressed()) return KEY_ESC;
+    if (!input_ready(25)) return KEY_ESC;
 
-    unsigned char b1 = 0, b2 = 0;
+    unsigned char b1 = 0;
     if (read(STDIN_FILENO, &b1, 1) != 1) return KEY_ESC;
-    if (b1 != '[' && b1 != 'O') return KEY_ESC;
-    if (read(STDIN_FILENO, &b2, 1) != 1) return KEY_ESC;
+    if (b1 != '[' && b1 != 'O') return KEY_NONE;
+
+    // An incomplete arrow sequence must not stop the real-time loop.
+    unsigned char b2 = 0;
+    if (!input_ready(25) || read(STDIN_FILENO, &b2, 1) != 1) return KEY_NONE;
 
     switch (b2) {
         case 'A': return KEY_UP;

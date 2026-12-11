@@ -11,7 +11,7 @@ public:
     int at(int index) const; // Zero-based, or -1 for an unused rank.
     bool add(int score);     // True if the score took a place in the top five.
 
-    // Bad lines are skipped. An I/O failure leaves the previous table intact.
+    // Create a missing file. Skip bad lines and keep the previous table on I/O failure.
     bool load(const std::string &path);
     bool save(const std::string &path) const;
 

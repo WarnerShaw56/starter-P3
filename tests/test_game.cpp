@@ -38,6 +38,8 @@ TEST(a_hard_drop_locks_the_current_piece_and_promotes_the_preview) {
 TEST(a_move_or_turn_through_the_left_wall_leaves_the_line_where_it_was) {
     TestSource source(Kind::I);
     Game game(source);
+    game.act(Action::Rotate);
+    CHECK_EQ(game.piece().rotation(), 0); // The vertical line would cross the top.
     game.act(Action::SoftDrop);
     game.act(Action::Rotate);
     for (int step = 0; step < 6; ++step) game.act(Action::Left);
@@ -71,6 +73,20 @@ TEST(gravity_moves_one_row_per_half_second_and_a_pause_freezes_play) {
     CHECK_EQ(game.phase(), Phase::Playing);
     game.advance(500);
     CHECK_EQ(game.piece().row(), 2);
+}
+
+TEST(gravity_alone_can_lock_a_piece_and_promote_the_preview) {
+    TestSource source(Kind::O, Kind::J);
+    Game game(source);
+    CHECK(!game.advance(0));
+    CHECK(!game.advance(-10));
+    CHECK(game.advance(9000));
+    CHECK_EQ(game.piece().row(), 18);
+    CHECK_EQ(game.board().cell(19, 4), 0);
+    CHECK(game.advance(500));
+    CHECK_EQ(game.board().cell(19, 4), static_cast<int>(Kind::O));
+    CHECK_EQ(game.piece().kind(), Kind::J);
+    CHECK_EQ(game.piece().row(), 0);
 }
 
 TEST(a_blocked_soft_drop_locks_the_square_and_spawns_another_at_the_top) {

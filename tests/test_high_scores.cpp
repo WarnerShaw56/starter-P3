@@ -7,6 +7,20 @@
 
 static const std::string path = "test_high_scores.data";
 
+TEST(a_first_run_can_create_the_table_and_save_a_score_for_the_next_run) {
+    HighScores first;
+    CHECK(first.load(path));
+    CHECK_EQ(first.count(), 0);
+    CHECK(first.add(700));
+    CHECK(first.save(path));
+
+    HighScores second;
+    CHECK(second.load(path));
+    CHECK_EQ(second.count(), 1);
+    CHECK_EQ(second.at(0), 700);
+    CHECK_EQ(std::remove(path.c_str()), 0);
+}
+
 TEST(an_empty_table_has_no_ranks_and_refuses_negative_scores) {
     HighScores scores;
     CHECK(!scores.add(-1));

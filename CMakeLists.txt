@@ -83,6 +83,7 @@ set(COURSE_CORE_SOURCES
     src/board.cpp
     src/score.cpp
     src/game.cpp
+    src/console.cpp
     src/high_scores.cpp
 )
 
@@ -95,6 +96,8 @@ target_link_libraries(course_core PUBLIC course_flags)
 # ---------------------------------------------------------------------------
 # The game executable
 # ---------------------------------------------------------------------------
+add_executable(game src/main.cpp)
+target_link_libraries(game PRIVATE course_core)
 
 # ---------------------------------------------------------------------------
 # Tests

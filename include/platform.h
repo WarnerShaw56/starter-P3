@@ -34,7 +34,8 @@ enum Key {
     KEY_DOWN  = 1001,
     KEY_LEFT  = 1002,
     KEY_RIGHT = 1003,
-    KEY_ESC   = 1004
+    KEY_ESC   = 1004,
+    KEY_END   = 1005   // Input stream closed.
 };
 
 // True if a key is waiting to be read. Never blocks.

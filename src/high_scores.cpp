@@ -51,7 +51,11 @@ static int parse_score(const char *line, int length) {
 bool HighScores::load(const std::string &path) {
     std::FILE *file = std::fopen(path.c_str(), "rb");
     if (file == nullptr) {
-        return false;
+        // On first launch, create an empty table. Never truncate an unreadable file.
+        file = std::fopen(path.c_str(), "wbx");
+        if (file == nullptr || std::fclose(file) != 0) return false;
+        count_ = 0;
+        return true;
     }
     HighScores loaded;
     // Ten digits, optional CR and one extra byte to mark an overlong line.
