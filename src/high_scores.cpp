@@ -3,6 +3,14 @@
 #include <cstdint>
 #include <cstdio>
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 HighScores::HighScores() : scores_{}, count_(0) {}
 
 int HighScores::at(int index) const {
@@ -48,36 +56,89 @@ static int parse_score(const char *line, int length) {
     return value <= INT32_MAX ? static_cast<int>(value) : -1;
 }
 
-bool HighScores::load(const std::string &path) {
-    std::FILE *file = std::fopen(path.c_str(), "rb");
-    if (file == nullptr) {
-        // On first launch, create an empty table. Never truncate an unreadable file.
-        file = std::fopen(path.c_str(), "wbx");
-        if (file == nullptr || std::fclose(file) != 0) return false;
-        count_ = 0;
-        return true;
-    }
-    HighScores loaded;
-    // Ten digits, optional CR and one extra byte to mark an overlong line.
-    // Discard its tail up to the newline so it cannot become a second score.
-    char line[12];
-    int length = 0;
-    while (true) {
-        const int ch = std::fgetc(file);
-        if (ch == '\n' || ch == EOF) {
-            loaded.add(parse_score(line, length));
-            length = 0;
-            if (ch == EOF) {
-                break;
-            }
-        } else if (length < 12) {
-            line[length++] = static_cast<char>(ch);
-        }
-    }
-    const bool read_ok = std::ferror(file) == 0;
-    if (std::fclose(file) != 0 || !read_ok) {
+namespace {
+constexpr int max_score_bytes = 32 * 1024 * 1024;
+
+#if defined(_WIN32)
+typedef HANDLE ScoreInput;
+
+bool open_score_input(const char *path, ScoreInput &file) {
+    file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_ALWAYS,
+                       FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    BY_HANDLE_FILE_INFORMATION info;
+    if (GetFileType(file) != FILE_TYPE_DISK || !GetFileInformationByHandle(file, &info) ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) != 0 ||
+        info.nFileSizeHigh != 0 || info.nFileSizeLow > max_score_bytes) {
+        CloseHandle(file);
         return false;
     }
+    return true;
+}
+
+int read_score_bytes(ScoreInput file, char *buffer, int length) {
+    DWORD used = 0;
+    return ReadFile(file, buffer, static_cast<DWORD>(length), &used, nullptr)
+               ? static_cast<int>(used) : -1;
+}
+
+bool close_score_input(ScoreInput file) { return CloseHandle(file) != 0; }
+
+#else
+typedef int ScoreInput;
+
+bool open_score_input(const char *path, ScoreInput &file) {
+    // Check the opened file itself. A FIFO must not wait for another process at open().
+    file = open(path, O_RDONLY | O_CREAT | O_NONBLOCK | O_NOFOLLOW | O_NOCTTY, 0666);
+    if (file < 0) return false;
+    struct stat info;
+    if (fstat(file, &info) == 0 && S_ISREG(info.st_mode) &&
+        info.st_size >= 0 && info.st_size <= max_score_bytes) return true;
+    close(file);
+    return false;
+}
+
+int read_score_bytes(ScoreInput file, char *buffer, int length) {
+    return static_cast<int>(read(file, buffer, static_cast<unsigned>(length)));
+}
+
+bool close_score_input(ScoreInput file) { return close(file) == 0; }
+#endif
+} // namespace
+
+bool HighScores::load(const std::string &path) {
+    ScoreInput file;
+    if (!open_score_input(path.c_str(), file)) return false;
+
+    HighScores loaded;
+    char buffer[8192];
+    // Mark an overlong line with length 12 and discard its tail until the newline.
+    char line[12];
+    int length = 0;
+    int remaining = max_score_bytes;
+    bool complete = false;
+    while (true) {
+        // The file can grow after the size check. One extra byte detects overflow.
+        const int block_size = static_cast<int>(sizeof(buffer));
+        const int wanted = remaining < block_size ? remaining + 1 : block_size;
+        const int bytes = read_score_bytes(file, buffer, wanted);
+        if (bytes < 0 || bytes > remaining) break;
+        if (bytes == 0) {
+            loaded.add(parse_score(line, length));
+            complete = true;
+            break;
+        }
+        remaining -= bytes;
+        for (int i = 0; i < bytes; ++i) {
+            if (buffer[i] == '\n') {
+                loaded.add(parse_score(line, length));
+                length = 0;
+            } else if (length < static_cast<int>(sizeof(line))) {
+                line[length++] = buffer[i];
+            }
+        }
+    }
+    if (!close_score_input(file) || !complete) return false;
     *this = loaded;
     return true;
 }

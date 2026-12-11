@@ -11,7 +11,8 @@ public:
     int at(int index) const; // Zero-based, or -1 for an unused rank.
     bool add(int score);     // True if the score took a place in the top five.
 
-    // Create a missing file. Skip bad lines and keep the previous table on I/O failure.
+    // Create a missing file. Accept regular, non-link files up to 32 MiB.
+    // Skip bad lines. A rejected file or I/O failure leaves the current table intact.
     bool load(const std::string &path);
     bool save(const std::string &path) const;
 

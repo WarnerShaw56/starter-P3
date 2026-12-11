@@ -16,3 +16,15 @@ course_add_test(test_high_scores)
 course_add_test(test_score)
 course_add_test(test_game)
 course_add_test(test_console)
+
+# Linux / WSL accepts game controls on standard input.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME test_score_session
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_score_session.py"
+                    "$<TARGET_FILE:game>")
+        set_tests_properties(test_score_session PROPERTIES TIMEOUT 25
+            ENVIRONMENT "ASAN_OPTIONS=detect_leaks=1;UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1")
+    endif()
+endif()

@@ -7,7 +7,7 @@
 namespace console {
 
 Action action_for(int key);
-void draw(const Game &game, const HighScores &scores, bool can_save);
+void draw(const Game &game, const HighScores &scores, bool file_ok);
 
 } // namespace console
 

@@ -70,7 +70,7 @@ static void draw_stats(const Game &game, int line) {
     std::printf("%s", reset);
 }
 
-static void draw_panel(const Game &game, const HighScores &scores, bool can_save, int row) {
+static void draw_panel(const Game &game, const HighScores &scores, bool file_ok, int row) {
     static const char *keys[] = {
         "A D      Move", "W        Rotate", "S        Soft drop", "Space    Hard drop",
         "P        Pause", "R        Restart", "Q / Esc  Quit"
@@ -105,7 +105,7 @@ static void draw_panel(const Game &game, const HighScores &scores, bool can_save
     } else if (row == 17) {
         std::printf("Arrow keys also move and rotate");
     } else if (row == 19) {
-        if (can_save) {
+        if (file_ok) {
             std::printf("%s[]%s Falling   %s::%s Landing   %s<>%s Locked",
                         gold, reset, gold, reset, sea, reset);
         } else {
@@ -114,13 +114,13 @@ static void draw_panel(const Game &game, const HighScores &scores, bool can_save
     }
 }
 
-void draw(const Game &game, const HighScores &scores, bool can_save) {
+void draw(const Game &game, const HighScores &scores, bool file_ok) {
     const Piece landing = game.landing();
     platform::cursor_home();
     std::printf("  %s+--------------------+    T I D E L I N E%s\033[K\n", sea, reset);
     for (int row = 0; row < game.board().height(); ++row) {
         draw_row(game, landing, row);
-        draw_panel(game, scores, can_save, row);
+        draw_panel(game, scores, file_ok, row);
         // Erase trailing text when the status or a score becomes shorter.
         std::printf("\033[K\n");
     }

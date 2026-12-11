@@ -117,6 +117,36 @@ TEST(a_failed_write_keeps_the_old_file_and_a_failed_read_keeps_the_table) {
     CHECK_EQ(std::remove(path.c_str()), 0);
 }
 
+TEST(a_table_at_the_read_limit_is_accepted_and_one_more_byte_preserves_the_old_table) {
+    // A sparse, mostly empty-on-disk file exercises the exact byte boundary.
+    const int limit = 32 * 1024 * 1024;
+    std::ofstream out(path, std::ios::binary);
+    CHECK(out.is_open());
+    out << "850\n";
+    out.seekp(limit - 4);
+    out << "\n901";
+    out.close();
+    CHECK(out.good());
+
+    HighScores scores;
+    CHECK(scores.load(path));
+    CHECK_EQ(scores.count(), 2);
+    CHECK_EQ(scores.at(0), 901);
+    CHECK_EQ(scores.at(1), 850);
+
+    std::ofstream extra(path, std::ios::binary | std::ios::app);
+    extra << "2";
+    extra.close();
+    CHECK(extra.good());
+    scores.add(1200);
+    CHECK(!scores.load(path));
+    CHECK_EQ(scores.count(), 3);
+    CHECK_EQ(scores.at(0), 1200);
+    CHECK_EQ(scores.at(1), 901);
+    CHECK_EQ(scores.at(2), 850);
+    CHECK_EQ(std::remove(path.c_str()), 0);
+}
+
 int main() {
     return tiny_test::run_all();
 }
